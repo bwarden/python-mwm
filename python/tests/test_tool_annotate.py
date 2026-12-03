@@ -168,13 +168,13 @@ class NoveltyTests(unittest.TestCase):
         self.assertEqual(rec["frames"][0]["kind"], "invalid")
 
     def test_known_wand_program_not_novel(self):
-        wand = mwm.build_frame([0x96, 0x19, 0x11, 0x12, 0, 0, 0, 0])
+        wand = mwm.build_frame([0x19, 0x11, 0x12, 0, 0, 0])
         rec = A.burst_record(mwm, [wand])
         self.assertFalse(rec["novel"])
         self.assertIn("green L/R/off cycle", rec["frames"][0]["summary"])
 
     def test_undocumented_wand_program_is_novel(self):
-        wand = mwm.build_frame([0x96, 0x19, 0x55, 0x55, 0, 0, 0, 0])
+        wand = mwm.build_frame([0x19, 0x55, 0x55, 0, 0, 0])
         rec = A.burst_record(mwm, [wand])
         self.assertTrue(rec["novel"])
         self.assertIn("undocumented", rec["frames"][0]["summary"])
@@ -416,6 +416,53 @@ class LiveQueueTests(unittest.TestCase):
         self.assertEqual(A._drain_newest(q), ("179E4E", "line-C"))
         self.assertIsNone(A._drain_newest(q))
         self.assertTrue(q.empty())
+
+
+class ShowProbeTests(unittest.TestCase):
+    """--show mode: walk a captured show one command at a time.  A cascade
+    beat is 14 copies of one command, so only the immediate ``20`` go copy is
+    sent per prompt; every beat is an independent probe, so it always
+    prompts and always logs."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.send = A._load_mwm_send()
+
+    def test_cascade_beat_keeps_only_go_copy(self):
+        beats = A.show_probe_beats(
+            self.send, "cue hex F1 24 0D 48 82 D0 0E FF\n")
+        self.assertEqual(len(beats), 1)
+        self.assertEqual(len(beats[0]), 1)
+        self.assertEqual(beats[0][0][1], 0x20)   # immediate 20-led go copy
+        self.assertTrue(mwm.frame_is_valid(beats[0][0])[0])
+
+    def test_plain_beat_keeps_its_frame(self):
+        beats = A.show_probe_beats(self.send, "simple left blue\n")
+        self.assertEqual(beats, [[mwm.build_frame([0x69])]])
+
+    def test_real_capture_script_parses(self):
+        path = TOOLS.parent / "samples" / "park-cascade-demo.msh"
+        beats = A.show_probe_beats(self.send, path.read_text())
+        self.assertGreater(len(beats), 1)
+        for frames in beats:
+            self.assertTrue(frames)
+            for fr in frames:
+                self.assertTrue(mwm.frame_is_valid(fr)[0], fr.hex())
+
+    def test_run_show_sends_then_prompts_and_logs(self):
+        sent, shown = [], []
+        out = io.StringIO()
+        A.run_show(
+            mwm, {}, [[BLUE]], "show:test", out, repeat=3,
+            send_fn=lambda mqtt, lib, fr, **kw: sent.append((fr, kw)),
+            input_fn=lambda prompt: "plain blue",
+            print_fn=shown.append)
+        self.assertEqual([fr for fr, _ in sent], [BLUE])
+        self.assertEqual(sent[0][1]["repeat"], 3)
+        row = json.loads(out.getvalue().strip())
+        self.assertEqual(row["note"], "plain blue")
+        self.assertEqual(row["hex"], [BLUE.hex().upper()])
+        self.assertEqual(row["receiver"], "show:test")
 
 
 if __name__ == "__main__":

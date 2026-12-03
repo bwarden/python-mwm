@@ -16,7 +16,7 @@ It is the passive/learning counterpart to capture_beacons.py (which logs
 beacons untouched) and mwm-send.py (which drives the ears deliberately):
 this tool decodes on the fly and grows the corpus via the observer.
 
-Two modes -- the same annotation loop, different input:
+Three modes -- the same annotation loop, different input:
 
   # live: subscribe to the receiver topic(s) and annotate as it happens
   python3 tools/annotate_captures.py --rcvs 600605,179E4E
@@ -24,7 +24,16 @@ Two modes -- the same annotation loop, different input:
   # piped / replayed: annotate a recorded RESULT JSONL feed instead
   python3 tools/annotate_captures.py /tmp/result_session.jsonl --all
 
-  python3 tools/annotate_captures.py /tmp/result_session.jsonl --all
+  # show probe: walk a captured park show ONE COMMAND AT A TIME -- send the
+  # beat to the ears, print the library's decode, ask what it actually did
+  python3 tools/annotate_captures.py --show samples/park-cascade-demo.msh
+
+The show probe is the active counterpart to the two passive modes: the
+captures in ``samples/`` and ``../captures/`` are the only real evidence of
+what each show command does, and the library's decode of a stored effect is
+still a guess until a human watches it move real LEDs.  Raw ``.mwm`` /
+``_filtered.txt`` / ``.TXT`` captures go through ``tools/gen_show_script.py``
+first (it emits the ``.msh`` this mode consumes).
 
 Each annotation is appended to the annotations log (--out, default
 ``annotations_<timestamp>.jsonl``):
@@ -83,11 +92,14 @@ Usage::
 
     python3 tools/annotate_captures.py [--out FILE] [--mqtt-json PATH]
         [--rcvs ID,ID,...] [--all] [SOURCE]
+    python3 tools/annotate_captures.py --show SHOW.msh [--repeat N]
+        [--dry-run] [--out FILE]
 """
 
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import queue
 import sys
@@ -98,7 +110,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _bootstrap import mwm  # noqa: E402
-from _mqtt import load_mqtt  # noqa: E402
+from _mqtt import load_mqtt, send_frame  # noqa: E402
 
 _DEFAULT_MQTT = Path.home() / ".config" / "ir-remote-tools" / "mqtt.json"
 
@@ -239,6 +251,31 @@ def burst_record(mwm, frames: list[bytes]) -> dict:
 # the whole A-B-A' set (three frames transmitted back-to-back, one IR
 # message); see ``burst_record`` for how a completed set is annotated as a
 # single bundle.
+
+
+def _load_mwm_send():
+    """Import mwm-send (dash-named, not importable) for its show parser."""
+    spec = importlib.util.spec_from_file_location(
+        "mwm_send", Path(__file__).resolve().parent / "mwm-send.py")
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["mwm_send"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def show_probe_beats(mwm_send, text: str) -> list[list[bytes]]:
+    """One probe per show-script beat: the frames to transmit for that beat.
+
+    A ``cue``/``cascade`` beat expands to a countdown chain of the SAME
+    command (FD..F1, then the ``20`` go copy); only the go copy is kept, so
+    one prompt sees one visible event instead of 14 identical ones.  Every
+    other beat keeps its frames as written in the script.
+    """
+    beats = []
+    for beat in mwm_send._parse_show_script(text):
+        frames = beat["frames"]
+        beats.append([frames[-1]] if beat["cascade"] else list(frames))
+    return beats
 
 
 def command_key(rec: dict) -> str:
@@ -636,6 +673,29 @@ def _annotate_live(mwm, mqtt: dict, rcvs: list[str], out_fh,
         pass
 
 
+def run_show(mwm, mqtt, beats, source: str, out_fh, repeat: int = 2,
+             send_fn=send_frame, input_fn=_tty_input, print_fn=_say) -> None:
+    """Send each show-script beat, then run the normal annotate prompt on it.
+
+    Sending first is deliberate: the observer watches the reaction, then
+    reads the library's decode of what was sent, then answers.  Beats are
+    independent probes, so cycle-sibling detection is bypassed -- every
+    beat is sent and every beat prompts.
+    """
+    last_note: str | None = None
+    try:
+        for i, frames in enumerate(beats, 1):
+            print_fn(f"  [{i}/{len(beats)}] sending "
+                     f"{' + '.join(fr.hex().upper() for fr in frames)}")
+            for fr in frames:
+                send_fn(mqtt, mwm, fr, repeat=repeat, delay=0.15)
+            last_note, _ = annotate_burst(
+                mwm, frames, source, out_fh, last_note,
+                include_beacons=True, input_fn=input_fn, print_fn=print_fn)
+    except _Quit:
+        pass
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Capture MWM radio traffic, decode it, and ask the "
@@ -649,16 +709,42 @@ def main() -> None:
     parser.add_argument("--all", action="store_true",
                         help="prompt on beacons too (default: condensed "
                              "status line only)")
+    parser.add_argument("--show", metavar="MSH", default=None,
+                        help="walk a captured show script one command at a "
+                             "time: send each beat, show the library's "
+                             "decode, ask what it actually did")
+    parser.add_argument("--repeat", type=int, default=2,
+                        help="IR repeats per beat in --show mode (default 2; "
+                             "the ears occasionally drop one frame)")
+    parser.add_argument("--dry-run", action="store_true",
+                        help="with --show: print each beat's decode and exit "
+                             "without sending")
     parser.add_argument("source", nargs="?",
                         help="RESULT JSONL file to annotate offline, or "
                              "'-' for stdin (omit for live listen)")
     args = parser.parse_args()
 
+    if args.show and args.dry_run:
+        show = Path(args.show)
+        beats = show_probe_beats(_load_mwm_send(), show.read_text())
+        print(f"{len(beats)} beat(s) in {show}", flush=True)
+        for i, frames in enumerate(beats, 1):
+            print(f"\n  [{i}/{len(beats)}]", flush=True)
+            for line in _render(burst_record(mwm, frames)):
+                print(line, flush=True)
+        return
+
     out_path = Path(args.out) if args.out else Path(
         f"annotations_{datetime.now().strftime('%Y%m%d_%H%M%S')}.jsonl")
     with open(out_path, "a") as out_fh:
         print(f"Annotation log: {out_path}", flush=True)
-        if args.source:
+        if args.show:
+            show = Path(args.show)
+            beats = show_probe_beats(_load_mwm_send(), show.read_text())
+            print(f"{len(beats)} beat(s) in {show}", flush=True)
+            run_show(mwm, load_mqtt(Path(args.mqtt_json)), beats,
+                     f"show:{show.name}", out_fh, args.repeat)
+        elif args.source:
             if args.source == "-":
                 run_annotations(mwm, sys.stdin, "stdin",
                                 out_fh, args.all)
