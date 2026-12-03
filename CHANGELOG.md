@@ -10,6 +10,32 @@ drift from the version it claims to release.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-02
+
+### Added
+
+- **Ear brightness control, rig-verified.** `48 0D` + `58 00` (hold) +
+  `D0 3E ll` holds a color at a static level: `ll` 0x00 (off) to 0x7F
+  (full), hue preserved, working both-ears and left-only, on simple and
+  palette colors. The level is sticky across later color commands, and it
+  is ROOM-WIDE: probes on 2026-12-02 refuted every per-ear candidate, so
+  both ears always dim together.
+  New `mwm.build_dim(color, level)` (exported) builds the frame;
+  `mwm-send dim <ear> <color> <0-100>` sends the pair.
+- `annotate_captures.py --show <script>.msh` walks a captured show one beat
+  at a time (transmit, decode, human note) as the active counterpart to the
+  passive listeners; `--dry-run` prints without sending.
+- `.msh` `hex` lines accept '+'-joined frames, so a captured A-B-A' bundle
+  is one beat.
+- Wand/paintbrush decode now matches the header-stripped `19 gg kk ...`
+  layout (was off by two bytes) and names the recorded dim/bright program.
+
+### Fixed
+
+- `mwm-send simple|palette|dim right ...` no longer lights both ears: there
+  is no right-only opcode, so it now sets both ears and then clears the
+  left (`91 <color> 68`, the fused form the HA integration already used).
+
 ## [0.4.0] - 2026-10-30
 
 ### Changed
@@ -122,7 +148,7 @@ this library.
 - Rig research tools, the MWM capture corpus in `samples/`, and the protocol
   reference in `docs/mwm-show-protocol.md`.
 
-[Unreleased]: https://github.com/bwarden/python-mwm/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/bwarden/python-mwm/compare/v0.5.0...HEAD
 [0.3.0]: https://github.com/bwarden/python-mwm/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/bwarden/python-mwm/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/bwarden/python-mwm/compare/v0.1.0...v0.2.0
