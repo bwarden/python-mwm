@@ -374,6 +374,65 @@ class HexAutoCrcTests(unittest.TestCase):
         frames = S._build_frames("hex 9C 20 24")
         self.assertEqual(frames, [bytes.fromhex("9C2024")])
 
+    def test_build_frames_splits_plus_joined_frames(self):
+        # Menu help promises `hex <hex>` may be '+'-joined; a captured
+        # A-B-A' bundle is one such line.
+        frames = S._build_frames(f"hex {RESET_PULSE.hex()}+{RESET_PULSE.hex()}")
+        self.assertEqual(frames, [RESET_PULSE, RESET_PULSE])
+
+
+class DimTests(unittest.TestCase):
+    """`dim` holds a color at a rig-verified brightness level (2026-12-01):
+    `48 0D` + `58 00` freeze + `D0 3E ll`, then the plain color."""
+
+    def test_dim_emits_level_frame_then_color(self):
+        frames = S._build_frames("dim both yellow 50")
+        self.assertEqual(
+            [f.hex().upper() for f in frames],
+            ["99245800480DD03E40666619", "90667B"])
+
+    def test_dim_left_palette_off(self):
+        frames = S._build_frames("dim left pal:0x04 0")
+        self.assertEqual(
+            [f.hex().upper() for f in frames],
+            ["9B245800480DD03E000E840E84D5", "910E84B2"])
+
+    def test_dim_full_is_7f(self):
+        frames = S._build_frames("dim both pal:0x04 100")
+        self.assertEqual(frames[0][8], 0x7F)
+        self.assertEqual(frames[0][9:-1], bytes([0x0E, 0x04, 0x0E, 0x04]))
+
+    def test_dim_rejects_out_of_range(self):
+        for cmd in ("dim both yellow 101", "dim up blue 5",
+                    "dim both nosuch 5", "dim both yellow"):
+            with self.assertRaises(ValueError):
+                S._build_frames(cmd)
+
+
+class RightEarTests(unittest.TestCase):
+    """No right-only opcode exists: a right-ear pick sets both ears, then
+    clears the left, matching the HA integration's fused form."""
+
+    def test_dim_right_simple_clears_left(self):
+        frames = S._build_frames("dim right blue 80")
+        self.assertEqual(
+            [f.hex().upper() for f in frames],
+            ["99245800480DD03E666161B1", "916168BA"])
+
+    def test_dim_right_palette_clears_left(self):
+        frames = S._build_frames("dim right pal:0x04 50")
+        self.assertEqual(
+            [f.hex().upper() for f in frames],
+            ["9B245800480DD03E400E040E04D2", "920E04688E"])
+
+    def test_simple_and_palette_right_clear_left(self):
+        self.assertEqual(
+            [f.hex().upper() for f in S._build_frames("simple right blue")],
+            ["916168BA"])
+        self.assertEqual(
+            [f.hex().upper() for f in S._build_frames("palette right 0x04")],
+            ["920E04688E"])
+
 
 def _load_color_cycle():
     spec = importlib.util.spec_from_file_location(

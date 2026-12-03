@@ -73,6 +73,7 @@ EFFECT_LABELS = mwm.EFFECT_LABELS
 DEMO_BEACONS = mwm.DEMO_BEACONS
 build_frame = mwm.build_frame
 build_clock_write = mwm.build_clock_write
+build_dim = mwm.build_dim
 build_group_color = mwm.build_group_color
 build_group_palette = mwm.build_group_palette
 build_55aa = mwm.build_55aa
@@ -107,11 +108,44 @@ def _simple(ear: str, color: str) -> list[bytes]:
     code = SIMPLE_COLOR_CODES[color]
     if ear == "left":
         return [build_frame([LEFT_ONLY_BASE + code - EAR_OFF])]
+    if ear == "right":
+        # No right-only opcode: set both, then leave the left ear off.
+        return [build_frame([code, LEFT_ONLY_BASE])]
     return [build_frame([code])]
 
 
 def _palette(ear: str, index: int) -> list[bytes]:
-    return [build_frame([0x0E, index | (0x80 if ear == "left" else 0)])]
+    if ear == "left":
+        return [build_frame([0x0E, index | 0x80])]
+    if ear == "right":
+        return [build_frame([0x0E, index, LEFT_ONLY_BASE])]
+    return [build_frame([0x0E, index])]
+
+
+def _dim(ear: str, spec: str, percent: int) -> list[bytes]:
+    """Hold one color at a brightness: `48 0D` sequence + `58 00` + `D0 3E ll`.
+
+    Rig-verified 2026-12-01: `ll` 0x00-0x7F is a monotonic level (0x00 off,
+    0x7F full), `58 00` stops the sequence stepping so the level is static,
+    and the level is sticky -- later color commands render at it until
+    changed.  Values >= 0x80 are not levels.  The color is repeated in both
+    sequence slots and sent again as a plain color so the ear lands on it.
+    """
+    if ear not in ("both", "left", "right"):
+        raise ValueError("ear must be left|right|both")
+    if not 0 <= percent <= 100:
+        raise ValueError("brightness must be 0-100")
+    kind, val = _color_spec(spec)
+    if kind == "palette":
+        color = [0x0E, val | (0x80 if ear == "left" else 0)]
+    else:
+        code = SIMPLE_COLOR_CODES[val]
+        color = [LEFT_ONLY_BASE + code - EAR_OFF if ear == "left" else code]
+    level = round(percent * 0x7F / 100)
+    # The level rides a both-ear color sequence; a right-ear pick then needs
+    # the left ear cleared, since no right-only opcode exists.
+    after = [*color, LEFT_ONLY_BASE] if ear == "right" else color
+    return [build_dim(color, level), build_frame(after)]
 
 
 def _color_spec(spec: str) -> tuple[str, object]:
@@ -794,6 +828,14 @@ def _print_help() -> None:
 commands:
   simple <ear> <color>          ear=left|right|both, color=blue|green|cyan|red|magenta|yellow|white
   palette <ear> <0-1C>          ear=left|right|both; palette index 0x00-0x1C
+  dim <ear> <color> <0-100>     hold a color at a brightness level (static;
+                                sticky until changed). Rig-verified range:
+                                0=off, 100=full. <color> as simple name or
+                                'pal:0xNN'. e.g. 'dim both blue 30'
+                                NOTE: the level is ROOM-WIDE (no per-ear
+                                form), so 'dim left' dims whatever else is
+                                lit too; the ear arg only picks the color
+                                opcode's ear form.
   fused <left> <right>          one-burst fused frame; each arg is a simple
                                 color name or 'pal:0x00'-'pal:0x1C'. Covers
                                 simple/simple, simple/palette, palette/simple,
@@ -837,9 +879,12 @@ cue <incant args>               expand an incantation over the full
                                    script on stdin.
   hex <hex>                     arbitrary raw frame(s), '+'-joined; a missing
                                  trailing CRC-8 byte is auto-computed/appended
+ear=right means right ear only: set both ears, then clear the left (there is
+no right-only opcode), so the left ear is left off.
 examples:
   simple left blue
   palette both 0x0C
+  dim both blue 30
   fused red green
   fused blue pal:0x19
   fused pal:0x04 red
@@ -864,7 +909,7 @@ examples:
 """.rstrip())
 
 
-_HEX_RE = re.compile(r"^[0-9a-fA-F ]+$")
+_HEX_RE = re.compile(r"^[0-9a-fA-F +]+$")
 
 
 def _build_frames(cmd: str) -> list[bytes] | None:
@@ -894,6 +939,11 @@ def _build_frames(cmd: str) -> list[bytes] | None:
 
     if verb == "fused":
         return _fused(args[0].lower(), args[1].lower())
+
+    if verb == "dim":
+        if len(args) != 3:
+            raise ValueError("dim <ear> <color> <0-100>")
+        return _dim(args[0].lower(), args[1].lower(), int(args[2], 0))
 
     if verb == "effect":
         return _effect(int(args[0], 0))
