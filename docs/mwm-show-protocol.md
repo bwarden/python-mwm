@@ -446,7 +446,11 @@ ear, set both ears to the right color first, then override the left ear:
 ```
 90 65 99        both ears magenta
 90 6E B9        left ear yellow      => right magenta, left yellow
+91 61 68 BA     both ears blue, then left off => right ear blue only
 ```
+
+`mwm-send.py`'s `simple|palette|dim right ...` use the last form: set both
+ears, then clear the left (there is no right-only opcode).
 
 A fused form sets each ear independently in one frame, demonstrated with
 one-bit colors: `91 <c_right> <c_left> <crc>`, e.g. `91 61 6A 06` =
@@ -559,6 +563,24 @@ Usage notes [T]:
   fade start; `58 tt` after it stretches the duration. Afterwards a phrase
   containing `24` may be required before new colors respond.
 - `48 86` works any time, symmetrically; no reset needed afterwards.
+- `48 0D`/`48 13` (color sequence) step through the color list at `58 tt`.
+  Rig-verified 2026-12-01 with a real ear hat: `58 00` stops the stepping,
+  and then `D0 3E ll` is a STATIC brightness for that color -- `ll` is a
+  monotonic 7-bit level from `00` (off) to `7F` (full); `10`/`19` are very
+  dim, `32` about half, `70` just under full.  Values `>= 0x80` are not
+  levels (`90`/`A0`/`FF` went dark).  The level is sticky: later plain color
+  commands render at it (verified across yellow->blue->yellow and on palette
+  colors, both ears and left-ear-only), so it doubles as a global dimmer --
+  `mwm-send dim <ear> <color> <0-100>` sends the whole sequence.  No blink
+  is visible at any level while held (watched 60 s).  The level is
+  ROOM-WIDE, not per ear: probes 2026-12-02 (`samples/paintbrush-dim-*.msh`)
+  refuted every per-ear candidate -- a level clause per color opcode
+  (last clause wins pair-wide), the color opcode's ear bit, the `D0 BE`
+  high-bit mirror, and the `D0 3B/3C/3D/3F` siblings (3D = slow blink, the
+  rest black the ears) -- and an incremental frame without `24` dims the
+  untouched ear too.  Per-ear brightness therefore is not a protocol
+  feature; the park corpus has no `D0 3E` at all (only the paintbrush
+  captures in `samples/viperfan91-paintbrush.txt`).
 - `48 03`/`48 04` require `58 F0`; `D0 42 tt` then scales the cycle
   (~200 ms per count).  Rig-verified 2026-09-06 as a continuous cadence
   knob, not a fixed byte: the corpus `0x06` re-color left the pulse
@@ -570,11 +592,12 @@ Usage notes [T]:
 
 | Opcode       | Meaning                                                       |
 |--------------|---------------------------------------------------------------|
-| `58 tt`      | cycle duration for a `48` effect, ~100 ms per count (`58 32` ~= 4.9 s measured); strobe flashes burn TWO counts per visible blink (on+off): `58 01` measured 48 flashes/10 s, `58 02` = 25/10 s (period ~200 ms x tt); `58 EE`/`58 F0` special |
+| `58 tt`      | cycle duration for a `48` effect, ~100 ms per count (`58 32` ~= 4.9 s measured); strobe flashes burn TWO counts per visible blink (on+off): `58 01` measured 48 flashes/10 s, `58 02` = 25/10 s (period ~200 ms x tt); `58 EE`/`58 F0` special; `58 00` holds (no stepping, rig-verified with a `D0 3E` level) |
 | `59 aa bb`   | like `58` at 200 ms granularity; first arg alters the effect  |
 | `5A a b c`   | fractional period: with `c=55`, period = a x 400 ms / b       |
 | `5B ...`     | four-arg timer seen inside group-select phrases               |
 | `D0 xx yy`   | two-arg modifier; `D0 42 tt` = 200 ms/count cycle scaler      |
+| `D0 3E ll`   | static brightness for a held `48 0D` sequence: `ll` 0x00 (off) to 0x7F (full), sticky and ROOM-WIDE (no per-ear form); rig-verified 2026-12-01 (see `48 0D` note) |
 | `D1 aa bb cc`| three-arg modifier, usually followed by a `D0` clause         |
 | `D2 .. .. ..`| four-arg variant                                              |
 
@@ -706,6 +729,10 @@ set and the visible response checked:
   indices 04/12/15/16/19/1D while the right ear held another color.
 - Two-step per-ear override (both magenta then left yellow; both white
   then left orange-red): correct.
+- Brightness: `48 0D` + `58 00` + `D0 3E ll` holds a color at a static
+  level, `ll` `00` (off) to `7F` (full), hue preserved; the level is
+  sticky across later color commands and works per ear and on palette
+  colors.  Verified over a monotonic level sweep and a 60 s hold.
 - Well-formed fused frame `91 61 6A 06`: works (right blue / left green).
 - Deviant fused frame `94 0E 00 0E 94 11`: ignored by real ears.
 - RobG's 9-byte park show frame: no visible reaction on ears (park/show

@@ -422,6 +422,16 @@ ears honor it.
     mid-keystroke.
   - Run it while demo mode plays or a wand is waved; replay a recorded
     session with `annotate_captures.py --all log.jsonl`.
+- Show-command probes: `annotate_captures.py --show <script>.msh` walks a
+  captured park show one command at a time — each beat is transmitted to the
+  ears (2 repeats by default), the library's decode is printed, and the
+  observer records what actually happened in the same
+  `annotations_<ts>.jsonl` log.  A cascade cue is reduced to its `20` go
+  copy, so one prompt means one visible event.  Build the script from a raw
+  capture with `gen_show_script.py`; `--dry-run` prints every beat's decode
+  without transmitting.  This is the way to test what a stored show effect
+  (dim/bright, fade, strobe, ...) really does, using the capture that
+  contains it instead of a rebuilt command.
 - When a test changes what we believe, update the confidence label
   (`[T]`→`[R]`, or annotate `[H]`→confirmed) in the referenced docs, in the
   same commit, per `docs/` source/confidence conventions.

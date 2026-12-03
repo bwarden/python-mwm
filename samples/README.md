@@ -39,6 +39,10 @@ for sources.
     broadcast op with its `9x 24`-prefixed effect companion. Two rows
     are corrupt as transcribed and are excluded from use but kept for
     provenance.
+  - paintbrush-dim-bright.msh — the recorded "dim / bright" bundles
+    (yellow, green, and the blue variant sent from this rig) as a show
+    script, ready for `annotate_captures.py --show` to transmit one push
+    at a time. The only captured brightness-shaped commands in the corpus.
 
 ## MWM capture corpora
 Real MWM traffic used to validate the protocol reference in `../docs/mwm-show-protocol.md`:
