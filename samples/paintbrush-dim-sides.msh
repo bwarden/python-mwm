@@ -1,0 +1,44 @@
+# paintbrush-dim-sides.msh -- dim left / right / both, and is the level shared?
+#
+# Frames come from `mwm-send dim ...`.  Left/both were rig-verified earlier;
+# right-only is the new form (`91 <color> 68`: set both ears, then left off,
+# because there is no right-only opcode).  The one open question is whether
+# `D0 3E` is ONE level for the whole room or a per-ear register -- beat 3
+# answers it.
+#
+#   1  both yellow 100        full reference (also restores from any dim)
+#   2  left blue 25           left dim blue; right should STAY full yellow
+#   3  plain both yellow      if both ears are dim, the level is global;
+#                             if only the left is dim, it is per-ear
+#   4  right green 70         right dim green, left goes OFF (that is the
+#                             right-only form: no right-only opcode exists)
+#   5  plain both yellow      same globality check from the right side
+#   6  both blue 50           both ears dim blue, static (watch ~20 s)
+#   7  both yellow 100        restore full
+#
+# Report: which ear lit, roughly how bright vs beat 1, and on 3/5 whether the
+# intended ear was dim, the other full, or both dim.
+#
+#   python3 tools/annotate_captures.py --show samples/paintbrush-dim-sides.msh --dry-run
+#   python3 tools/annotate_captures.py --show samples/paintbrush-dim-sides.msh
+
+# 1: full reference
+hex 99245800480DD03E7F666698+90667B
+
+# 2: left dim
+hex 99245800480DD03E206969E5+90693A
+
+# 3: plain both yellow -- global or per-ear level?
+hex 90667B
+
+# 4: right dim
+hex 99245800480DD03E5F646421+91646845
+
+# 5: plain both yellow -- check from the right
+hex 90667B
+
+# 6: both dim, hold it
+hex 99245800480DD03E406161F4+9061F8
+
+# 7: restore
+hex 99245800480DD03E7F666698+90667B

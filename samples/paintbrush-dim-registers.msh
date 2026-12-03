@@ -1,0 +1,74 @@
+# paintbrush-dim-registers.msh -- is the brightness level per-ear?
+#
+# The first sides probe suggested a room-wide level, but a both-ears plain
+# color cannot prove it: a per-ear register would read the same way.  These
+# beats isolate one ear at a time, and beat 9 is the decisive one -- a
+# LEFT-only level frame while the RIGHT ear is known to be dim.
+#
+# Report LEFT and RIGHT separately on every beat (on/off, color, and how
+# bright vs the 100% references).
+#
+#   1  both white 100      reference, both full
+#   2  left blue 20        left dim blue.  RIGHT: still white/full, or off?
+#   3  plain both white    LEFT vs RIGHT brightness separately
+#   4  both white 100      restore
+#   5  right red 20        right dim red, left off (that is the right-only
+#                          form: both red, then left off)
+#   6  plain both white    LEFT vs RIGHT brightness separately
+#   7  both white 100      restore
+#   8  both yellow 40      both dim yellow -- the "dim" reference
+#   9  left blue 100        LEFT goes full blue.  Does the RIGHT stay dim
+#                          yellow?  Per-ear = yes; room-wide = it jumps to
+#                          full with the left.
+#  10  plain both yellow    per-ear: left full yellow, right still dim.
+#                          room-wide: both full.
+#  11  both yellow 100      restore
+#  12  D0 3D level 20       same shape as D0 3E but modifier 0x3D: an ear
+#                          selector?  Any ear dim, off, or unchanged?
+#  13  plain both yellow    did 12 stick anywhere?
+#  14  both yellow 100      restore
+#
+#   python3 tools/annotate_captures.py --show samples/paintbrush-dim-registers.msh --dry-run
+#   python3 tools/annotate_captures.py --show samples/paintbrush-dim-registers.msh
+
+# 1: reference
+hex 99245800480DD03E7F676702+906725
+
+# 2: left only dim
+hex 99245800480DD03E196969B5+90693A
+
+# 3: plain both white -- per-ear reading
+hex 906725
+
+# 4: restore
+hex 99245800480DD03E7F676702+906725
+
+# 5: right only dim
+hex 99245800480DD03E196464C1+91646845
+
+# 6: plain both white -- per-ear reading
+hex 906725
+
+# 7: restore
+hex 99245800480DD03E7F676702+906725
+
+# 8: both dim reference
+hex 99245800480DD03E33666612+90667B
+
+# 9: left-only level 100 while the right is dim -- decisive
+hex 99245800480DD03E7F6969C1+90693A
+
+# 10: plain both yellow
+hex 90667B
+
+# 11: restore
+hex 99245800480DD03E7F666698+90667B
+
+# 12: D0 3D modifier -- ear select?
+hex 99245800480DD03D20666634
+
+# 13: plain both yellow
+hex 90667B
+
+# 14: restore
+hex 99245800480DD03E7F666698+90667B

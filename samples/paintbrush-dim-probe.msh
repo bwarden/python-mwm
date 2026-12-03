@@ -1,0 +1,44 @@
+# paintbrush-dim-probe.msh -- is the "dim" phase a brightness step, or just
+# one ear going dark?
+#
+# The recorded dim/bright companions are:
+#   yellow  99 24 58 03 48 0D D0 3E 32 66 6E   (both yellow -> left yellow)
+#   green   99 24 58 08 48 0D D0 3E 32 62 6A   (both green  -> left green)
+#   blue    99 24 58 04 48 0D D0 3E 32 61 69   (both blue   -> left blue)
+# 0x08 is the documented left-ear bit for 1-bit colors, so the second color
+# byte may simply be the left-ear-only copy -- the "dim" could be the right
+# ear going dark.  Each probe below answers one piece of that question:
+#
+#   1  B alone          does the 99 24 58 companion work without the 96 19
+#                       wand head at all?  (expect: same flashing)
+#   2  both yellow x2   if this is STEADY yellow, 0x08 is the left-ear bit
+#                       and there is no brightness field in this frame
+#   3  left yellow x2   expect STEADY left-ear yellow (right ear dark)
+#   4  both blue x2     cross-color check of 2
+#   5  recorded yellow  control: the push that already flashed dim/bright
+#
+# Watch ONE ear at a time on probes 2 and 3.  If 2 is steady, the dim/bright
+# is an ear alternation, not an intensity command.
+#
+#   python3 tools/annotate_captures.py --show samples/paintbrush-dim-probe.msh --dry-run
+#   python3 tools/annotate_captures.py --show samples/paintbrush-dim-probe.msh
+
+# 1: companion only, recorded yellow pair (no wand head)
+hex 99 24 58 03 48 0D D0 3E 32 66 6E
+
+# 2: both ears yellow, both steps -- should be steady if 0x08 = left bit
+hex 99 24 58 03 48 0D D0 3E 32 66 66
+
+# 3: left ear yellow, both steps -- should be steady left-only
+hex 99 24 58 03 48 0D D0 3E 32 6E 6E
+
+# 4: both ears blue, both steps
+hex 99 24 58 03 48 0D D0 3E 32 61 61
+
+# 5: control -- the recorded yellow push (A-B-A' bundle)
+hex 96190B3606D430017F+99245803480DD03E32666EBE+96190B3606D430017F
+
+# 6: same recorded pair, slowed to ~1.5 s/step (58 0F) so you can watch the
+#    transition one ear at a time.  Right ear dark during step 2 => 0x08 is
+#    the left-ear bit, not a dim level.
+hex 99 24 58 0F 48 0D D0 3E 32 66 6E

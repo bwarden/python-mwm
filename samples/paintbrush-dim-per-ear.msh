@@ -1,0 +1,81 @@
+# paintbrush-dim-per-ear.msh -- does `24` make brightness room-wide?
+#
+# Every dim probe so far led with `24` (reset/override) -- and a frame with
+# `24` REPLACES the whole pair state.  Frames WITHOUT `24` are incremental:
+# that is how `90 6E` sets the left ear and leaves the right alone.  If the
+# level works the same way, then `D0 3E` without `24` dims only the ear whose
+# color follows it, and per-ear brightness is just two incremental frames.
+#
+# Report LEFT and RIGHT separately on every beat: on/off, color, and
+# brightness vs beat 1.  The decisive moment is beat 5.
+#
+#   1  ref both full yellow        both full
+#   2  no-24: level 0x19 + left yellow 6E
+#        Does only the LEFT dim?  (right should stay full, untouched)
+#   3  plain left yellow 6E        is the left still dim?  (level sticky per ear)
+#   4  no-24: level 0x7F + both red 64 + left off 68
+#        right full red, left off
+#   5  plain left yellow 6E        DECISIVE: per-ear = left comes back DIM
+#        (its 0x19 from beat 2) beside a FULL red right.  Room-wide = left
+#        comes back FULL, because the last level was 0x7F.
+#   6  ref both full yellow        restore
+#   7  no-24: level 0x05 + both yellow 66
+#        Do levels take effect at all without `24`?  (both nearly off = yes,
+#        unchanged = levels need `24` and this whole line of attack is dead)
+#   8  plain both yellow           did 7 stick?
+#   9  ref both full yellow        restore
+#  10  no-24: two clauses in one frame, level 0x7F + both yellow 66, then
+#      level 0x19 + left blue 69
+#        per-clause = right FULL yellow, left DIM blue (asymmetric).  One
+#        global level = both at 0x19.
+#  11  plain left yellow 6E        which level did the left keep?
+#  12  ref both full yellow        restore
+#  13  no-24: high-bit modifier D0 BE 0x19 + both yellow 66
+#        If the modifier's high bit picks an ear (like palette 0x80), one
+#        ear dims and the other does not.
+#  14  ref both full yellow        restore
+#
+#   python3 tools/annotate_captures.py --show samples/paintbrush-dim-per-ear.msh --dry-run
+#   python3 tools/annotate_captures.py --show samples/paintbrush-dim-per-ear.msh
+
+# 1: reference
+hex 99245800480DD03E7F666698+90667B
+
+# 2: incremental left dim
+hex 975800480DD03E196E40
+
+# 3: plain left yellow
+hex 906EB9
+
+# 4: incremental right full, left off
+hex 985800480DD03E7F64680C
+
+# 5: decisive -- does the left return at its own level?
+hex 906EB9
+
+# 6: restore
+hex 99245800480DD03E7F666698+90667B
+
+# 7: incremental both dim
+hex 975800480DD03E056623
+
+# 8: plain both yellow
+hex 90667B
+
+# 9: restore
+hex 99245800480DD03E7F666698+90667B
+
+# 10: two clause/color pairs, no reset
+hex 9B5800480DD03E7F66D03E1969C8
+
+# 11: plain left yellow
+hex 906EB9
+
+# 12: restore
+hex 99245800480DD03E7F666698+90667B
+
+# 13: high-bit modifier
+hex 975800480DD0BE1966E0
+
+# 14: restore
+hex 99245800480DD03E7F666698+90667B

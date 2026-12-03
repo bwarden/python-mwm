@@ -1,0 +1,68 @@
+# paintbrush-dim-pair.msh -- candidate shapes for PER-EAR brightness
+#
+# Everything so far held one `D0 3E ll` clause and two identical colors, so the
+# per-ear mechanisms were never exercised.  Places a per-ear field could hide:
+#
+#   * `D0 3E` takes TWO args (left level, right level) and the color list is
+#     what follows -- we always made the two colors identical, so an arg-pair
+#     was indistinguishable from `level + color`.
+#   * each `D0 3E ll` binds to the color opcode that follows it, so two
+#     clauses can give the two ears different levels.
+#   * the second color's ear form (`6E` = left-only vs `66` = both) selects
+#     which ear the level applies to (the wild paintbrush shape is `66 6E`).
+#   * a sibling modifier (`D0 3F`/`3C`/`3B`) is the other ear's level.
+#
+# Report LEFT and RIGHT separately on every beat: on/off, color, brightness
+# vs beat 1.  Any asymmetry (one ear dim, one full) is the answer.
+#
+#   1  reference both full yellow
+#   2  D0 3E 20 7F 66            two-arg: left 0x20, right 0x7F?
+#   3  D0 3E 7F 20 66            reversed: left 0x7F, right 0x20?
+#   4  D0 3E 20 66 66            control: known both-dim
+#   5  D0 3E 20 66 6E            wild shape (both then left-only color)
+#   6  D0 3E 20 66 D0 3E 7F 6E   clause per color: right 0x20, left 0x7F?
+#   7  D0 3E 7F 66 D0 3E 20 6E   reversed: right 0x7F, left 0x20?
+#   8  D0 3E 20 D0 3E 7F 66 66   two clauses, then both yellow
+#   9  D0 3F 20 66 66            sibling modifier 3F
+#  10  D0 3C 20 66 66            sibling modifier 3C
+#  11  D0 3B 20 66 66            sibling modifier 3B
+#  12  reference both full yellow
+#
+#   python3 tools/annotate_captures.py --show samples/paintbrush-dim-pair.msh --dry-run
+#   python3 tools/annotate_captures.py --show samples/paintbrush-dim-pair.msh
+
+# 1: reference
+hex 99245800480DD03E7F666698+90667B
+
+# 2: two-arg, left dim
+hex 99245800480DD03E207F66E2
+
+# 3: two-arg, right dim
+hex 99245800480DD03E7F2066A9
+
+# 4: control, one clause + both yellow
+hex 99245800480DD03E206666BC
+
+# 5: wild shape, both then left-only color
+hex 99245800480DD03E20666E7E
+
+# 6: level clause per color (both then left)
+hex 9C245800480DD03E2066D03E7F6EFD
+
+# 7: level clause per color, reversed
+hex 9C245800480DD03E7F66D03E206E98
+
+# 8: two clauses, then both colors
+hex 9C245800480DD03E20D03E7F666674
+
+# 9: D0 3F
+hex 99245800480DD03F20666633
+
+# 10: D0 3C
+hex 99245800480DD03C206666BB
+
+# 11: D0 3B
+hex 99245800480DD03B2066663D
+
+# 12: reference
+hex 99245800480DD03E7F666698+90667B

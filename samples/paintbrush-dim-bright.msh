@@ -1,0 +1,22 @@
+# paintbrush-dim-bright.msh -- the only captured "dim / bright" commands.
+#
+# Each line is a recorded A-B-A' paintbrush push: the `96 19` broadcast
+# head, the `9x 24 58 ..` effect companion, the head again.  Observers
+# described the effect as the ears going dim, bright, dim, bright; the
+# companion carries the `48 0D` color sequence, the `D0 3E 32` modifier
+# and the two color bytes.  Source: samples/viperfan91-paintbrush.txt
+# (DIYChristmas post-344802, rows 1-2); the blue row is the same companion
+# as sent from this rig (samples/tasmota-capture.log, receiver 600605).
+#
+# Walk it one push at a time, with the library's decode before each note:
+#   python3 tools/annotate_captures.py --show samples/paintbrush-dim-bright.msh
+# (--dry-run prints the decodes without transmitting.)
+
+# both ears yellow, recorded
+hex 96190B3606D430017F+99245803480DD03E32666EBE+96190B3606D430017F
+
+# both ears green, recorded
+hex 96190B121097BE018F+99245808480DD03E32626A0B+96190B121097BE018F
+
+# both ears blue, recorded send
+hex 96190B09088418014D+99245804480DD03E32616983+96190B09088418014D
