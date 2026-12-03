@@ -96,6 +96,38 @@ class DescribeContentTests(unittest.TestCase):
         desc = describe_content([0xEE])
         self.assertTrue(desc["summary"].startswith("unknown"))
 
+    def test_wand_program_named(self):
+        # `96 19 0B 36 ..` -- the recorded yellow dim/bright paintbrush push.
+        desc = describe_content([0x19, 0x0B, 0x36, 0x06, 0xD4, 0x30, 0x01])
+        self.assertEqual(desc["kind"], "wand-command")
+        self.assertIn("dim/bright alternating", desc["summary"])
+
+    def test_wand_static_palette_scope(self):
+        desc = describe_content([0x19, 0x07, 0x0F, 0x16, 0x0E, 0x18, 0x04])
+        self.assertEqual(desc["kind"], "wand-command")
+        self.assertIn("scarlet", desc["summary"])
+        self.assertIn("both ears", desc["summary"])
+
+    def test_wand_phrase_body_may_keep_its_0x96_marker(self):
+        # A whole frame's body still opens with the phrase marker; the
+        # table above indexes from the `19`, so describe_frame must decode
+        # it the same as the marker-stripped form.
+        body = bytes([0x96, 0x19, 0x07, 0x0F, 0x16, 0x0E, 0x18, 0x04])
+        self.assertEqual(
+            describe_content(body)["summary"],
+            describe_content(body[1:])["summary"],
+        )
+        self.assertEqual(
+            describe_frame(build_frame(list(body)))["kind"], "wand-command"
+        )
+
+    def test_held_brightness_level(self):
+        # Rig-verified 2026-12-01: 58 00 holds, D0 3E ll is the level.
+        desc = describe_content(
+            [0x24, 0x58, 0x00, 0x48, 0x0D, 0xD0, 0x3E, 0x32, 0x66, 0x66])
+        self.assertIn("cycle timer 0x00 (hold)", desc["summary"])
+        self.assertIn("brightness level 39% (0x32)", desc["summary"])
+
 
 class BeaconTests(unittest.TestCase):
     LIVE_BEACON = [0x42, 0x00, 0x00, 0x48, 0x14, 0x0C, 0xCA, 0xD0, 0x0E, 0xA1]

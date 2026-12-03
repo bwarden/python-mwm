@@ -180,7 +180,7 @@ def extract_timing_fields(content: list[int] | bytes) -> list[str]:
         elif b == 0x5A and i + 3 < n:
             out.append(_time_cell("5A", body[i + 1 : i + 4]))
             i += 4
-        elif b == 0xD0 and i + 2 < n and body[i + 1] in (0x3D, 0x42):
+        elif b == 0xD0 and i + 2 < n and body[i + 1] in (0x3D, 0x42, 0x3E):
             out.append(_time_cell("D0", body[i + 1 : i + 3]))
             i += 3
         else:
@@ -258,7 +258,10 @@ def _walk_tokens(content: list[int] | bytes) -> tuple[list[str], int | None]:
             i += 2
 
         elif b == 0x58 and i + 1 < n:
-            push(f"cycle timer {content[i + 1]:#04x} (~100 ms/count)")
+            if content[i + 1] == 0x00:
+                push("cycle timer 0x00 (hold)")
+            else:
+                push(f"cycle timer {content[i + 1]:#04x} (~100 ms/count)")
             i += 2
         elif b == 0x59 and i + 2 < n:
             push(f"timer 200 ms granularity ({content[i + 1]:#04x},{content[i + 2]:#04x})")
@@ -272,7 +275,12 @@ def _walk_tokens(content: list[int] | bytes) -> tuple[list[str], int | None]:
             push("four-arg group-select timer")
             i += 5
         elif b == 0xD0 and i + 2 < n:
-            push(f"D0 modifier ({content[i + 1]:#04x},{content[i + 2]:#04x})")
+            if content[i + 1] == 0x3E:
+                lvl = content[i + 2]
+                pct = round(lvl * 100 / 0x7F)
+                push(f"brightness level {pct}% ({lvl:#04x})")
+            else:
+                push(f"D0 modifier ({content[i + 1]:#04x},{content[i + 2]:#04x})")
             i += 3
         elif b == 0xD1 and i + 3 < n:
             push(
@@ -361,19 +369,19 @@ WAND_PROGRAMS = {
     (0x11, 0x12): "green L/R/off cycle",
 }
 
-# Static wand color templates: fixed leading (gg, kk, length). Body
-# layout: `96 19 gg kk 16 pp scope ..` -- pp at index 5, scope byte at
-# index 6 (even = both ears, odd = left-only).
+# Static wand color templates: fixed leading (gg, kk, length). Content
+# layout (frame header already stripped): `19 gg kk 16 pp scope ..` -- pp at
+# index 4, scope byte at index 5 (even = both ears, odd = left-only).
 _WAND_STATIC = {
-    (0x07, 0x0F, 8),
-    (0x0B, 0x09, 8),
-    (0x0D, 0x2D, 8),
+    (0x07, 0x0F, 7),
+    (0x0B, 0x09, 7),
+    (0x0D, 0x2D, 7),
 }
 
 
 def _describe_wand(body: list[int]) -> dict:
-    """Decode a `96 19 ...` wand/paintbrush phrase body."""
-    gg, kk = body[2], body[3]
+    """Decode a `96 19 ...` wand/paintbrush phrase body (header stripped)."""
+    gg, kk = body[1], body[2]
     desc: dict = {
         "kind": "wand-command",
         "group": gg,
@@ -386,8 +394,8 @@ def _describe_wand(body: list[int]) -> dict:
     }
     known = WAND_PROGRAMS.get((gg, kk))
     if (gg, kk, len(body)) in _WAND_STATIC:
-        pp = body[5]
-        scope = "left" if body[6] & 0x01 else "both"
+        pp = body[4]
+        scope = "left" if body[5] & 0x01 else "both"
         desc["palette"] = {"index": pp & 0x7F, "scope": scope}
         name = PALETTE.get(pp & 0x7F, ("unknown", None))[0]
         desc["summary"] = (
@@ -407,7 +415,11 @@ def _describe_wand(body: list[int]) -> dict:
 def describe_content(content: list[int] | bytes) -> dict:
     """Describe a phrase body (frame bytes between header and CRC)."""
     body = list(content)
-    if len(body) >= 2 and body[0] == 0x96 and body[1] == 0x19:
+    if len(body) >= 4 and body[0] == 0x96 and body[1] == 0x19:
+        # A frame body still carries the wand phrase's leading `96`; the
+        # table below indexes from the `19` (see _describe_wand).
+        body = body[1:]
+    if len(body) >= 3 and body[0] == 0x19:
         return _describe_wand(body)
     if _is_beacon(body):
         clock_tick = body[6] if len(body) > 6 else None
