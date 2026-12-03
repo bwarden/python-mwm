@@ -246,6 +246,20 @@ class SyncTests(unittest.TestCase):
         ok, _ = frame_is_valid(frame)
         self.assertTrue(ok)
 
+    def test_build_dim(self):
+        from mwm.protocol import build_dim
+        frame = build_dim([0x66], 0x32)
+        self.assertEqual(frame.hex().upper(), "99245800480DD03E326666B9")
+        self.assertTrue(frame_is_valid(frame)[0])
+        self.assertEqual(build_dim([0x0E, 0x04], 0x00).hex().upper()[:22],
+                         "9B245800480DD03E000E04")
+
+    def test_build_dim_rejects_out_of_range(self):
+        from mwm.protocol import build_dim
+        for level in (-1, 0x80, 0xFF):
+            with self.assertRaises(ValueError):
+                build_dim([0x66], level)
+
     def test_decode_beacon_clock(self):
         from mwm.protocol import decode_beacon_clock
         # Build a beacon frame: 99 42 00 00 48 16 0C 42 D0 0E xx crc
