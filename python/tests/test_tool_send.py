@@ -383,19 +383,19 @@ class HexAutoCrcTests(unittest.TestCase):
 
 class DimTests(unittest.TestCase):
     """`dim` holds a color at a rig-verified brightness level (2026-12-01):
-    `48 0D` + `58 00` freeze + `D0 3E ll`, then the plain color."""
+    `48 0D` + `58 00` freeze + `D0 3E ll`, all in ONE frame (level + colors)."""
 
-    def test_dim_emits_level_frame_then_color(self):
+    def test_dim_emits_one_fused_frame(self):
         frames = S._build_frames("dim both yellow 50")
         self.assertEqual(
             [f.hex().upper() for f in frames],
-            ["99245800480DD03E40666619", "90667B"])
+            ["99245800480DD03E40666619"])
 
     def test_dim_left_palette_off(self):
         frames = S._build_frames("dim left pal:0x04 0")
         self.assertEqual(
             [f.hex().upper() for f in frames],
-            ["9B245800480DD03E000E840E84D5", "910E84B2"])
+            ["9B245800480DD03E000E840E84D5"])
 
     def test_dim_full_is_7f(self):
         frames = S._build_frames("dim both pal:0x04 100")
@@ -417,13 +417,13 @@ class RightEarTests(unittest.TestCase):
         frames = S._build_frames("dim right blue 80")
         self.assertEqual(
             [f.hex().upper() for f in frames],
-            ["99245800480DD03E666161B1", "916168BA"])
+            ["99245800480DD03E6661682D"])
 
     def test_dim_right_palette_clears_left(self):
         frames = S._build_frames("dim right pal:0x04 50")
         self.assertEqual(
             [f.hex().upper() for f in frames],
-            ["9B245800480DD03E400E040E04D2", "920E04688E"])
+            ["9A245800480DD03E400E046855"])
 
     def test_simple_and_palette_right_clear_left(self):
         self.assertEqual(

@@ -128,8 +128,8 @@ def _dim(ear: str, spec: str, percent: int) -> list[bytes]:
     Rig-verified 2026-12-01: `ll` 0x00-0x7F is a monotonic level (0x00 off,
     0x7F full), `58 00` stops the sequence stepping so the level is static,
     and the level is sticky -- later color commands render at it until
-    changed.  Values >= 0x80 are not levels.  The color is repeated in both
-    sequence slots and sent again as a plain color so the ear lands on it.
+    changed.  Values >= 0x80 are not levels.  The level and the colors ride
+    ONE frame, so a split pair never flashes at full white in between.
     """
     if ear not in ("both", "left", "right"):
         raise ValueError("ear must be left|right|both")
@@ -142,10 +142,10 @@ def _dim(ear: str, spec: str, percent: int) -> list[bytes]:
         code = SIMPLE_COLOR_CODES[val]
         color = [LEFT_ONLY_BASE + code - EAR_OFF if ear == "left" else code]
     level = round(percent * 0x7F / 100)
-    # The level rides a both-ear color sequence; a right-ear pick then needs
-    # the left ear cleared, since no right-only opcode exists.
-    after = [*color, LEFT_ONLY_BASE] if ear == "right" else color
-    return [build_dim(color, level), build_frame(after)]
+    # The level rides a both-ear color sequence; a right-ear pick adds the
+    # left-off clause to the same frame, since no right-only opcode exists.
+    left = [LEFT_ONLY_BASE] if ear == "right" else None
+    return [build_dim(color, level, left=left)]
 
 
 def _color_spec(spec: str) -> tuple[str, object]:
@@ -832,6 +832,8 @@ commands:
                                 sticky until changed). Rig-verified range:
                                 0=off, 100=full. <color> as simple name or
                                 'pal:0xNN'. e.g. 'dim both blue 30'
+                                Level and colors ride ONE fused frame (no
+                                dim-then-repaint flash).
                                 NOTE: the level is ROOM-WIDE (no per-ear
                                 form), so 'dim left' dims whatever else is
                                 lit too; the ear arg only picks the color
