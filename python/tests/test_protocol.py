@@ -254,6 +254,16 @@ class SyncTests(unittest.TestCase):
         self.assertEqual(build_dim([0x0E, 0x04], 0x00).hex().upper()[:22],
                          "9B245800480DD03E000E04")
 
+    def test_build_dim_fused_pair(self):
+        from mwm.protocol import build_dim
+        # Right ear keeps the both-ear clause; the left gets its own, so a
+        # split pair plus level is one frame (no level-only flash).
+        frame = build_dim([0x65], 0x19, left=[0x6A])
+        self.assertEqual(frame.hex().upper(), "99245800480DD03E19656A1A")
+        self.assertTrue(frame_is_valid(frame)[0])
+        palette = build_dim([0x0E, 0x04], 0x7F, left=[0x0E, 0x89])
+        self.assertEqual(palette.hex().upper(), "9B245800480DD03E7F0E040E8948")
+
     def test_build_dim_rejects_out_of_range(self):
         from mwm.protocol import build_dim
         for level in (-1, 0x80, 0xFF):

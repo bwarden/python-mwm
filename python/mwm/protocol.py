@@ -396,25 +396,29 @@ def build_group_palette(
     return build_frame(content)
 
 
-def build_dim(color: list[int], level: int) -> bytes:
-    """Build a held-brightness frame for a both-ear color opcode.
+def build_dim(color: list[int], level: int, left: list[int] | None = None) -> bytes:
+    """Build a held-brightness frame for a pair of ears.
 
-    `48 0D` runs the color sequence (the same color in both slots) and
+    `48 0D` runs the color sequence (one color per slot) and
     `58 00` holds it, so the `D0 3E` level is static. Rig-verified
     2026-12-01: `level` 0x00 (off) to 0x7F (full) is monotonic, hue is
     preserved, and the level is sticky across later color commands;
     values >= 0x80 are not levels. The level is ROOM-WIDE -- probes
     2026-12-02 found no per-ear brightness form, so both ears dim
-    together (see docs/mwm-show-protocol.md section 6). `color` is the
-    both-ear form
-    (e.g. [0x66] or [0x0E, 0x04]); a right-ear-only pick is this frame
-    followed by a both-color + left-off frame (no right-only opcode
-    exists). docs/mwm-show-protocol.md section 4.
+    together (see docs/mwm-show-protocol.md section 6).
+
+    `color` is the both-ear (or right-ear) color clause, e.g. [0x66] or
+    [0x0E, 0x04]. Pass `left` to address the left ear separately, so a
+    split pair plus its level is ONE fused frame -- `... ll 6R 6L` or
+    `... ll 0E pp 0E pp|80` -- instead of a level frame followed by a
+    repaint (which flashes the ears at full white in between). A
+    right-ear-only pick is `left=[0x68]`; no right-only opcode exists.
+    docs/mwm-show-protocol.md section 4.
     """
     if not 0 <= level <= 0x7F:
         raise ValueError("level must be 0x00-0x7F")
     return build_frame([0x24, 0x58, 0x00, 0x48, 0x0D, 0xD0, 0x3E,
-                        level, *color, *color])
+                        level, *color, *(color if left is None else left)])
 
 
 def decode_beacon_clock(frame: bytes) -> int | None:
