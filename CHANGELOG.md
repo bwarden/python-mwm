@@ -10,6 +10,23 @@ drift from the version it claims to release.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-03
+
+### Added
+
+- `build_dim(color, level, left=...)` fuses a split pair and its dimmer
+  into ONE frame, e.g. `24 58 00 48 0D D0 3E ll 6R 6L` or
+  `.. ll 0E pp 0E pp|80`. Previously the level frame was followed by a
+  repaint at the mixed colors, which flashed the ears white first. A
+  right-ear-only pick is `left=[0x68]`. Rig-confirmed by hand 2026-12-03
+  for simple+simple, palette+palette and palette+simple splits.
+
+### Changed
+
+- `mwm-send dim <ear> <color> <0-100>` sends that single fused frame for
+  every ear form, including `right`, which used to need a second frame to
+  clear the left ear.
+
 ## [0.5.0] - 2026-12-02
 
 ### Added
