@@ -1,0 +1,77 @@
+# feliz-freeze-latch.msh -- can a frozen pulse survive a colour change?
+#
+# `25` works: the Feliz split-pair pulse
+#   20 24 0D 65 6A 58 F0 48 04 D0 42 09
+# freezes mid-fade and the pair is genuinely asymmetric there (right ear 65
+# magenta, left ear 6A green, opposite sides of the fade).  That frozen
+# brightness difference is the only per-ear dim the protocol has shown so
+# far.  `58 00` does not freeze it -- only `25` (or `48 04 58 00` in one
+# frame, which advances partway first).
+#
+# The question now: is the frozen level a STATE the ears keep while their
+# colours change, or just a picture that any colour command overwrites?
+# Beat 3 and beat 5 decide it.
+#
+# Report LEFT and RIGHT separately: colour, brightness, moving?
+#
+#   1  arm pulse                  magenta/green fade left<->right
+#   2  `25`                       DECISIVE: freezes mid-fade.  Is one ear
+#        visibly dimmer than the other?  Which?  Roughly how bright each?
+#   3  `24 0D 65 6A`              same two colours, no pulse: does the frozen
+#        dimness/colour split SURVIVE?  (snaps to full = the freeze is a
+#        picture, not a state -- then beat 5 is moot)
+#   4  re-arm
+#   5  `25`                       freeze again
+#   6  `24 65` both magenta       does the ear that was dim stay dim while
+#        its colour changes?  (yes = per-ear dim, reachable: freeze, then
+#        recolour; no = dead end)
+#   7  re-arm
+#   8  `25`                       freeze again
+#   9  `D0 3E 19`                 does a bare level touch a frozen pulse at
+#        all -- dim both, dim nothing, or resume the motion?
+#  10  `D0 3E 7F`                 restore full level
+#  11  off                        restore
+#
+#   python3 tools/annotate_captures.py --show samples/feliz-freeze-latch.msh --dry-run
+#   python3 tools/annotate_captures.py --show samples/feliz-freeze-latch.msh
+#
+# RESULT (run 2026-12-03, annotations_20261202_181438.jsonl): the freeze is
+# a PICTURE, not a state.  Beat 3 (`24 0D 65 6A`) snapped both ears back to
+# full, and beat 6 (`24 65`) repainted the dim ear bright -- any `24`-led
+# colour command overrides the frozen split.  Beats 9/10 (`D0 3E 19`/`7F`)
+# changed nothing, so the level clause does not touch a frozen pulse.
+# A frozen asymmetric pose can be held indefinitely, but not recoloured.
+
+
+# 1: arm
+hex 9B20240D656A58F04804D04209FC
+
+# 2: freeze
+hex 9025DF
+
+# 3: recolour without the pulse
+hex 93240D656A29
+
+# 4: re-arm
+hex 9B20240D656A58F04804D04209FC
+
+# 5: freeze again
+hex 9025DF
+
+# 6: one colour, both ears
+hex 91246523
+
+# 7: re-arm
+hex 9B20240D656A58F04804D04209FC
+
+# 8: freeze again
+hex 9025DF
+
+# 9: bare level on the frozen picture
+hex 92D03E190F
+
+# 10: restore full level
+hex 92D03E7FB7
+
+# 11: off
+hex 9060A6

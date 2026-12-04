@@ -43,6 +43,17 @@ for sources.
     (yellow, green, and the blue variant sent from this rig) as a show
     script, ready for `annotate_captures.py --show` to transmit one push
     at a time. The only captured brightness-shaped commands in the corpus.
+  - feliz-stop-motion.msh — probe for freezing the split-pair Pulse effect
+    from `../captures/Feliz_Navidad.mwm` (`24 0D 65 6A 58 F0 48 04`).
+    Run 2026-12-03: `25` freezes the fade mid-swing and leaves the pair
+    asymmetric, so the fade phase is a per-ear brightness difference;
+    `58 00` alone does not freeze it, `48 04 58 00` in one frame holds it
+    after advancing partway, and `D0 3E` does not modulate a pulse.
+  - feliz-freeze-latch.msh — follow-up: does a frozen phase survive a
+    colour command (per-ear dim), or is it only a picture?  Run 2026-12-03:
+    a picture.  A `24`-led colour rewrite (`24 0D 65 6A`, `24 65`) snaps
+    both ears back to full; the frozen split can be held indefinitely but
+    not recoloured, so it is not a reachable latched per-ear dim.
 
 ## MWM capture corpora
 Real MWM traffic used to validate the protocol reference in `../docs/mwm-show-protocol.md`:

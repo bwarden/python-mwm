@@ -581,12 +581,32 @@ Usage notes [T]:
   untouched ear too.  Per-ear brightness therefore is not a protocol
   feature; the park corpus has no `D0 3E` at all (only the paintbrush
   captures in `samples/viperfan91-paintbrush.txt`).
+  The level clause rides the SAME frame as a fused per-ear color pair --
+  `24 58 00 48 0D D0 3E ll 6R 6L` or `.. ll 0E pp 0E pp|80` -- so one
+  command sets both colors and the dimmer (by hand at the rig, 2026-12-03:
+  simple+simple, palette+palette and palette+simple splits all followed
+  the level and kept their hues).  `mwm-send dim` and `mwm.build_dim`
+  (with its `left=` clause) emit that single frame; mixing simple and
+  palette clauses is covered by `build_dim([0x0E, pp], ll, left=[0x6L])`.
 - `48 03`/`48 04` require `58 F0`; `D0 42 tt` then scales the cycle
   (~200 ms per count).  Rig-verified 2026-09-06 as a continuous cadence
   knob, not a fixed byte: the corpus `0x06` re-color left the pulse
   running FASTER than a fresh pulse ("y but actually pulsing faster"),
   the fuzz `0x20` much slower ("y much slower") — so `D0 42 tt` maps to
   the post-swap pulse rate.
+- **`25` stops a running `48 04` pulse where it is**, rig-verified
+  2026-12-03 on the Feliz Navidad split pair (`24 0D 65 6A 58 F0 48 04`,
+  right ear magenta / left ear green): `90 25` froze the fade mid-swing
+  and left the pair asymmetric — the fade's phase becomes a per-ear
+  brightness difference.  Same for `91 24 25` and `91 20 25`.  A bare
+  `91 58 00` (the `48 0D` colour-sequence hold) does NOT freeze the pulse;
+  `48 04 58 00` in one frame arms the pulse and then holds it after
+  advancing partway.  `D0 3E ll` inside a pulse frame changes nothing
+  visible, and `25 D0 3E ll` nudges the cycle slightly before freezing, so
+  the level clause does not modulate a pulse.  The frozen phase is a
+  PICTURE, not a latched state: a `24`-led color rewrite (`24 0D 65 6A`,
+  `24 65`) repaints both ears at full, but the asymmetric pose persists
+  indefinitely until then (`samples/feliz-freeze-latch.msh`).
 
 ### Timers and modifiers [T]
 

@@ -1,0 +1,68 @@
+# feliz-stop-motion.msh -- can `25` freeze the Feliz Navidad split-pair pulse?
+#
+# The show's repeating cue is
+#   20 24 0D 65 6A 58 F0 48 04 D0 42 09
+# = both ears magenta, left ear green, invoke Pulse, cycle timer 0xF0.  That
+# is the "fade left<->right with a different color on each ear" effect: the
+# pair is genuinely asymmetric, so if motion can be STOPPED mid-fade the two
+# ears sit at different brightnesses -- the per-ear dim the D0 3E level
+# cannot do on its own.
+#
+# `58 00` (hold) did NOT freeze it (tried 2026-12-02 as `91 58 00 82`), so
+# this probes the other flow-control opcode the corpus uses for exactly this:
+# `25` "stop motion" (park airs it as `25 F2 48 85 58 14`, always followed by
+# a fade out).  Then it probes combinations that might latch the frozen
+# state and whether the D0 3E level can be layered onto it.
+#
+# Report LEFT and RIGHT separately: on/off, color, brightness, moving?
+#
+#   1  reference split pulse      magenta/green fade left<->right (as in show)
+#   2  bare `25`                  DECISIVE: does motion stop?
+#        yes + unequal = per-ear dim is reachable by freezing; yes + equal or
+#        no = dead end (also note whether anything went dark)
+#   3  re-arm pulse               confirm it restarts after a stop
+#   4  `24 25`                    does reset-then-stop behave differently
+#        (24 alone blacks both ears)
+#   5  re-arm pulse
+#   6  `20 25`                    immediate stop: any grab at all?
+#   7  re-arm pulse, `48 04 58 00` in one frame
+#        is the hold clause only honoured when it follows the effect in the
+#        same frame?  (the verified `48 0D` hold had `58 00` first)
+#   8  re-arm pulse then `48 04 D0 3E 19` in one frame
+#        does a level clause modulate a running effect at all?
+#   9  `25 D0 3E 19`             stop and level in one frame: does the level
+#        wake the motion back up / re-equalise the ears?
+#  10  off                       restore
+#
+#   python3 tools/annotate_captures.py --show samples/feliz-stop-motion.msh --dry-run
+#   python3 tools/annotate_captures.py --show samples/feliz-stop-motion.msh
+
+# 1: reference -- the show's own go copy
+hex 9B20240D656A58F04804D04209FC
+
+# 2: decisive -- bare stop motion
+hex 9025DF
+
+# 3: re-arm
+hex 9B20240D656A58F04804D04209FC
+
+# 4: reset then stop
+hex 91242565
+
+# 5: re-arm
+hex 9B20240D656A58F04804D04209FC
+
+# 6: start-immediately then stop
+hex 9120255E
+
+# 7: pulse armed with hold in the same frame
+hex 97240D656A4804580022
+
+# 8: pulse armed with the dim level in the same frame
+hex 98240D656A4804D03E1956
+
+# 9: stop then level
+hex 9325D03E19E1
+
+# 10: restore
+hex 9060A6
